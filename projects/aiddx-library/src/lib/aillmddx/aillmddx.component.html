@@ -48,7 +48,50 @@
             <div class="header">
             <h2> Rationale </h2>
           </div>
-          <div class="diagnosis-box" [class.full-width]="!conclusion?.trim?.()">
+          <div class="diagnosis-box ddx-groups" *ngIf="diagnosisGroups.length" [class.full-width]="!conclusion?.trim?.()">
+            <div *ngFor="let group of diagnosisGroups; let gi = index" class="ddx-group mb-2"
+              [ngClass]="{ 'rationale-item': gi < diagnosisGroups.length - 1, 'ddx-group-less-likely': group.less_likely }">
+              <h4 class="ddx-group-header">
+                <span style="font-weight: bold;">{{ group.family }}</span>
+                <span class="text-muted ms-2">({{ formatPercent(group.family_probability) }})</span>
+                <span *ngIf="group.less_likely" class="ddx-less-likely-tag text-muted ms-2">Less likely</span>
+              </h4>
+              <div *ngIf="group.why_family.length" class="ddx-supporting text-muted">
+                <span>Supporting findings: </span>
+                <span *ngFor="let w of group.why_family; let last = last">{{ w }}<span *ngIf="!last">, </span></span>
+              </div>
+              <ul class="ddx-members">
+                <li *ngFor="let m of group.diagnoses; let mi = index">
+                  <ng-container *ngIf="findDiagnosisItem(m.diagnosis) as match">
+                    <span style="font-weight: bold;">{{ m.diagnosis }}</span>
+                    <span class="text-muted ms-2">({{ formatPercent(m.probability_in_family) }} of group; {{ match.likelihood }} likely)</span>
+                    <button
+                      class="read-more ms-2"
+                      [ngbTooltip]="tipContent"
+                      placement="top"
+                      (mouseenter)="setMenuContentSafe(match)"
+                    >
+                      Read more
+                    </button>
+                  </ng-container>
+                  <ng-container *ngIf="!findDiagnosisItem(m.diagnosis)">
+                    <span style="font-weight: bold;">{{ m.diagnosis }}</span>
+                    <span class="text-muted ms-2">({{ formatPercent(m.probability_in_family) }} of group)</span>
+                  </ng-container>
+                  <div *ngIf="m.why_above_next" class="ddx-why text-muted">{{ m.why_above_next }}</div>
+                </li>
+              </ul>
+              <div *ngIf="group.to_separate.length" class="ddx-separate">
+                <div class="text-muted">To tell apart</div>
+                <ul>
+                  <li *ngFor="let t of group.to_separate">
+                    {{ separateAsk(t.ask) }}<ng-container *ngIf="t.favours"> — favours {{ t.favours }}</ng-container><ng-container *ngIf="t.rate"> ({{ t.rate }})</ng-container>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <div class="diagnosis-box" *ngIf="!diagnosisGroups.length" [class.full-width]="!conclusion?.trim?.()">
             <div *ngFor="let rationale of diagnosisList; let i = index"
              [ngClass]="{ 'rationale-item': i < diagnosisList.length-1 }" class=" mb-2">
               <div>
