@@ -571,3 +571,30 @@
 .space {
   margin-top: 40px;
 }
+
+.ddx-group-less-likely {
+  opacity: 0.6;
+}
+
+.ddx-less-likely-tag {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  border: 1px solid #868e96;
+  border-radius: 10px;
+  padding: 0 8px;
+}
+
+.ddx-supporting,
+.ddx-why {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+}
+
+.ddx-members {
+  margin-top: 6px;
+}
+
+.ddx-separate {
+  font-size: 13px;
+  margin-top: 6px;
+}

@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Observable, Subscription } from 'rxjs';
 // import { dummyPayload, response } from '../token';
 import { ENVIRONMENT } from "../../lib/token";
+import { DdxGroup, normalizeDdxGroups } from "../ddx-groups";
 
 @Component({
   selector: 'app-aillmddx',
@@ -49,6 +50,7 @@ export class AillmddxComponent implements OnChanges, OnDestroy {
     },
   ];
   diagnosisList: any = []
+  diagnosisGroups: DdxGroup[] = [];
   furtherQuestionsList: any = []
   selectedDiagnosis: string[] = [];
   apiResponseChanged: boolean = false;
@@ -93,47 +95,12 @@ export class AillmddxComponent implements OnChanges, OnDestroy {
     this.errorMessage = '';
     this.noData = false;
     this.diagnosisList = [];
+    this.diagnosisGroups = [];
     this.furtherQuestionsList = [];
     this.diagnosisSub?.unsubscribe();
     this.diagnosisSub = source$.subscribe({
       next: (data: any) => {
-        // if (!this.isValidDdxResponse(data)) {
-        //   this.apiResponseChanged = true;
-        //   return false;
-        // }
-        if (data?.conclusion) this.conclusion = data?.conclusion;
-        if (data?.result?.data?.result?.length > 0) {
-          this.noData = false;
-          const mapped = data.result.data.result.map(v => {
-            // When summarised_rationale is missing, generate from rationale values
-            let summarised = v?.summarised_rationale;
-            // if (!summarised?.length && Array.isArray(v?.rationale)) {
-            //   summarised = v.rationale.flatMap(obj => Object.values(obj));
-            // }
-            return {
-              ...v,
-              diagnosis: v?.diagnosis,
-              summarised_rationale: summarised,
-              rationale: v?.rationale
-            }
-          });
-          const hasNumericRank = mapped.some(v => { const r = Number(v?.rank); return r >= 1 && r <= 5; });
-          this.diagnosisList = this.visitCompleted
-            ? (hasNumericRank
-                ? mapped.filter(v => { const rank = Number(v?.rank); return rank >= 1 && rank <= 5; }).sort((a, b) => Number(a.rank) - Number(b.rank))
-                : mapped.slice(0, 5))
-            : mapped;
-          this.diagnosisReceived.emit(this.diagnosisList);
-          if(data?.result?.data?.further_questions?.length > 0) {
-            this.furtherQuestionsList = data.result.data.further_questions.map(q => {
-              const key = Object.keys(q)[0];
-              return q[key];
-            });
-            this.furtherQuestionsListReceived.emit(this.furtherQuestionsList);
-          }
-        } else {
-          this.noData = true;
-        }
+        this.applyDiagnosisResponse(data);
         this.isLoading = false;
       },
       error: (err: any) => {
@@ -147,6 +114,38 @@ export class AillmddxComponent implements OnChanges, OnDestroy {
     });
   }
 
+  private applyDiagnosisResponse(data: any) {
+    if (data?.conclusion) this.conclusion = data?.conclusion;
+    if (data?.result?.data?.result?.length > 0) {
+      this.noData = false;
+      const mapped = data.result.data.result.map(v => {
+        return {
+          ...v,
+          diagnosis: v?.diagnosis,
+          summarised_rationale: v?.summarised_rationale,
+          rationale: v?.rationale
+        }
+      });
+      const hasNumericRank = mapped.some(v => { const r = Number(v?.rank); return r >= 1 && r <= 5; });
+      this.diagnosisList = this.visitCompleted
+        ? (hasNumericRank
+            ? mapped.filter(v => { const rank = Number(v?.rank); return rank >= 1 && rank <= 5; }).sort((a, b) => Number(a.rank) - Number(b.rank))
+            : mapped.slice(0, 5))
+        : mapped;
+      this.diagnosisGroups = (this.ddxSvc.isGroupedDdxEnabled() ? normalizeDdxGroups(data?.result?.data?.differential_groups) : []);
+      this.diagnosisReceived.emit(this.diagnosisList);
+      if (data?.result?.data?.further_questions?.length > 0) {
+        this.furtherQuestionsList = data.result.data.further_questions.map(q => {
+          const key = Object.keys(q)[0];
+          return q[key];
+        });
+        this.furtherQuestionsListReceived.emit(this.furtherQuestionsList);
+      }
+    } else {
+      this.noData = true;
+    }
+  }
+
   public getAIDiagnosisWithRetry(notes?: string) {
     const MAX_RETRIES = 3;
     let retryCount = 0;
@@ -156,46 +155,12 @@ export class AillmddxComponent implements OnChanges, OnDestroy {
     const attemptDiagnosis = () => {
       this.isLoading = true;
       this.diagnosisList = [];
+      this.diagnosisGroups = [];
       this.furtherQuestionsList = [];
       this.diagnosisSub?.unsubscribe();
       this.diagnosisSub = this.ddxSvc.getAIDiagnosis(payload, this.visit.uuid, this.visitCompleted).subscribe({
         next: (data: any) => {
-          // if (!this.isValidDdxResponse(data)) {
-          //   this.apiResponseChanged = true;
-          //   return false;
-          // }
-          if (data?.conclusion) this.conclusion = data?.conclusion;
-          if (data?.result?.data?.result?.length > 0) {
-            this.noData = false;
-            const mapped = data.result.data.result.map(v => {
-              // let summarised = v?.summarised_rationale;
-              // if (!summarised?.length && Array.isArray(v?.rationale)) {
-              //   summarised = v.rationale.flatMap(obj => Object.values(obj));
-              // }
-              return {
-                ...v,
-                diagnosis: v?.diagnosis,
-                summarised_rationale: v?.summarised_rationale,
-                rationale: v?.rationale
-              }
-            });
-            const hasNumericRank = mapped.some(v => { const r = Number(v?.rank); return r >= 1 && r <= 5; });
-            this.diagnosisList = this.visitCompleted
-              ? (hasNumericRank
-                  ? mapped.filter(v => { const rank = Number(v?.rank); return rank >= 1 && rank <= 5; }).sort((a, b) => Number(a.rank) - Number(b.rank))
-                  : mapped.slice(0, 5))
-              : mapped;
-            this.diagnosisReceived.emit(this.diagnosisList);
-            if(data?.result?.data?.further_questions?.length > 0) {
-              this.furtherQuestionsList = data.result.data.further_questions.map(q => {
-                const key = Object.keys(q)[0];
-                return q[key];
-              });
-              this.furtherQuestionsListReceived.emit(this.furtherQuestionsList);
-            }
-          } else {
-            this.noData = true;
-          }
+          this.applyDiagnosisResponse(data);
           this.isLoading = false;
         },
         error: (err: any) => {
@@ -320,6 +285,27 @@ export class AillmddxComponent implements OnChanges, OnDestroy {
   }
 
   // In your component class
+  findDiagnosisItem(name: string): any {
+    const key = (name || '').trim().toLowerCase();
+    if (!key) return null;
+    return (this.diagnosisList || []).find(d => typeof d?.diagnosis === 'string' && d.diagnosis.trim().toLowerCase() === key) || null;
+  }
+
+  formatPercent(value: number): string {
+    const n = Number(value);
+    return `${Math.round((Number.isFinite(n) ? n : 0) * 100)}%`;
+  }
+
+  separateAsk(ask: string): string {
+    const a = (ask || '').trim();
+    return a.toLowerCase().startsWith('absent: ') ? `Absence of ${a.slice(8).trim()}` : `Ask about ${a}`;
+  }
+
+  setMenuContentSafe(item: any) {
+    if (!item) return;
+    this.setMenuContent(item.diagnosis, item.likelihood, Array.isArray(item.rationale) ? item.rationale : []);
+  }
+
   isObject(value: any): boolean {
     return typeof value === 'object' && value !== null;
   }

@@ -7,6 +7,7 @@ import { catchError, switchMap, take, timeout } from "rxjs/operators";
 import { getVisitSummaryJson, isJsonVisitSummaryEnabled } from "../lib/visit-summary-json";
 
 const AI_DDX_PRECOMPUTE_CONFIG_KEY = "ai_ddx_precompute";
+const AI_DDX_GROUPED_CONFIG_KEY = "ai_ddx_grouped";
 const AI_DDX_STATUS_EVENT = "ai_ddx_status";
 const AI_DDX_WAIT_TIMEOUT_MS = 5 * 60 * 1000;
 const AI_DDX_AUTO_RETRY_STATUSES = ["failed", "not_found"];
@@ -24,6 +25,10 @@ export class AiddxService {
     if (!this.env) {
       console.warn("ENVIRONMENT is not provided!");
     }
+  }
+
+  isGroupedDdxEnabled(): boolean {
+    return this.configService?.ai_llm?.[AI_DDX_GROUPED_CONFIG_KEY] === true;
   }
 
   isPrecomputeEnabled(): boolean {
